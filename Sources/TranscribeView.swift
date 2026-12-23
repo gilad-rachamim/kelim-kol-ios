@@ -7,6 +7,11 @@ final class TranscribeModel: ObservableObject {
     @Published var busy = false
     @Published var segments: [Segment] = []
 
+    /// אישור לשליחת הקלטות לתמלול בענן (אפל דורשת אישור מפורש לפני השליחה)
+    @Published var askConsent = false
+    private var pending: URL?
+    static let consentKey = "cloudConsent"
+
     func text(stamps: Bool) -> String {
         var paragraphs: [[Segment]] = []
         var current: [Segment] = []
@@ -27,21 +32,45 @@ final class TranscribeModel: ObservableObject {
 
     func start(_ url: URL) {
         guard !busy else { return }
-        busy = true
         segments = []
+        // עותק זמני, כדי שההרשאה לקובץ לא תפוג בזמן שממתינים לאישור
+        let scoped = url.startAccessingSecurityScopedResource()
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("kol-" + url.lastPathComponent)
+        try? FileManager.default.removeItem(at: copy)
+        let copied = (try? FileManager.default.copyItem(at: url, to: copy)) != nil
+        if scoped { url.stopAccessingSecurityScopedResource() }
+        guard copied else { status = "לא הצלחתי לפתוח את הקובץ."; return }
+        if UserDefaults.standard.bool(forKey: Self.consentKey) {
+            run(copy)
+        } else {
+            pending = copy
+            status = ""
+            askConsent = true
+        }
+    }
+
+    func agree() {
+        UserDefaults.standard.set(true, forKey: Self.consentKey)
+        askConsent = false
+        if let url = pending { pending = nil; run(url) }
+    }
+
+    /// סגירת המסך בלי אישור: שום דבר לא נשלח
+    func dismissed() {
+        guard let url = pending else { return }
+        pending = nil
+        try? FileManager.default.removeItem(at: url)
+        status = "ההקלטה לא נשלחה. בלי אישור אין תמלול."
+    }
+
+    private func run(_ copy: URL) {
+        busy = true
         status = "פותח את ההקלטה…"
         Task {
-            // עותק זמני, כדי שההרשאה לקובץ לא תפוג באמצע
-            let scoped = url.startAccessingSecurityScopedResource()
-            let copy = FileManager.default.temporaryDirectory.appendingPathComponent(url.lastPathComponent)
-            try? FileManager.default.removeItem(at: copy)
-            let copied = (try? FileManager.default.copyItem(at: url, to: copy)) != nil
-            if scoped { url.stopAccessingSecurityScopedResource() }
             defer {
                 try? FileManager.default.removeItem(at: copy)
                 busy = false
             }
-            guard copied else { status = "לא הצלחתי לפתוח את הקובץ."; return }
             do {
                 segments = try await TranscribeService().transcribe(copy) { self.status = $0 }
                 status = segments.isEmpty ? "לא זוהה דיבור בהקלטה." : ""
@@ -52,9 +81,43 @@ final class TranscribeModel: ObservableObject {
     }
 }
 
+struct ConsentView: View {
+    @ObservedObject var model: TranscribeModel
+
+    var body: some View {
+        VStack(spacing: 18) {
+            ScrollView {
+                VStack(spacing: 18) {
+                    Image(systemName: "icloud.and.arrow.up")
+                        .font(.system(size: 56))
+                        .foregroundStyle(.tint)
+                    Text("ההקלטה נשלחת לתמלול בענן")
+                        .font(.title2.bold())
+                    Text("כדי לתמלל, ההקלטה שבחרתם נשלחת בחיבור מוצפן לשרת של מיזם הכלים, ומשם לשירות תמלול בינה מלאכותית בענן של חברת RunPod.")
+                    Text("השרת שלנו לא שומר את ההקלטה או את הטקסט. אצל RunPod הם נשמרים לזמן קצר בלבד, לצורך העיבוד.")
+                    Text("ההקראה בקול נעשית בתוך המכשיר ולא נשלחת לשום מקום.")
+                    Link("מדיניות הפרטיות", destination: privacyURL)
+                }
+                .multilineTextAlignment(.center)
+                .padding()
+            }
+            Button { model.agree() } label: {
+                Text("מסכימים, לתמלל").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            Button("לא עכשיו") { model.askConsent = false }
+        }
+        .controlSize(.large)
+        .padding()
+    }
+}
+
+private let privacyURL = URL(string: "https://hakelim.com/kelim/pratiut/#kol-ios")!
+
 struct TranscribeView: View {
     @ObservedObject var model: TranscribeModel
     @State private var picking = false
+    @AppStorage(TranscribeModel.consentKey) private var consented = false
     @State private var stamps = false
 
     var body: some View {
@@ -93,10 +156,20 @@ struct TranscribeView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.top, 24)
+                    Link("מדיניות הפרטיות", destination: privacyURL)
+                        .font(.caption)
+                    if consented {
+                        Button("לבטל את האישור לתמלול בענן") { consented = false }
+                            .font(.caption)
+                    }
                 }
                 .padding()
             }
             .navigationTitle("תמלול הקלטה")
+            .sheet(isPresented: $model.askConsent, onDismiss: { model.dismissed() }) {
+                ConsentView(model: model)
+                    .environment(\.layoutDirection, .rightToLeft)
+            }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .movie]) { result in
                 if case .success(let url) = result { model.start(url) }
             }
