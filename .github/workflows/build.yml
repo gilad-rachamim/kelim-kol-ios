@@ -32,6 +32,11 @@ jobs:
             cp sample.m4a "$DATA/tmp/bdika.m4a"
             mkdir -p "$DATA/Documents" && cp sample.m4a "$DATA/Documents/sample.m4a"
             SIMCTL_CHILD_KOL_SAMPLE="$DATA/Documents/sample.m4a" xcrun simctl launch "$DEVICE" com.hakelim.kol
+            sleep 15
+            xcrun simctl io "$DEVICE" screenshot shots/0-askama.png
+            xcrun simctl terminate "$DEVICE" com.hakelim.kol
+            # אחרי אישור: אותה הקלטה מתומללת
+            SIMCTL_CHILD_KOL_SAMPLE="$DATA/Documents/sample.m4a" xcrun simctl launch "$DEVICE" com.hakelim.kol -cloudConsent YES
             sleep 90
           else
             xcrun simctl launch "$DEVICE" com.hakelim.kol
