@@ -55,7 +55,7 @@ final class TranscribeModel: ObservableObject {
 struct TranscribeView: View {
     @ObservedObject var model: TranscribeModel
     @State private var picking = false
-    @State private var stamps = false
+    @State private var stamps = ProcessInfo.processInfo.environment["KOL_STAMPS"] == "1"
 
     var body: some View {
         NavigationStack {

@@ -1,0 +1,45 @@
+name: screens
+on:
+  push:
+    branches: [store-screens]
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Kol.xcodeproj -scheme Kol -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -30
+      - name: Screens
+        run: |
+          mkdir -p shots
+          DEVICE=$(xcrun simctl list devices available | grep -E '^ +iPhone [0-9]+ Pro Max' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          test -n "$DEVICE"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl ui "$DEVICE" appearance light
+          xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/Kol.app
+          say -v Carmit -o sample.aiff "שלום לכולם, ותודה שהצטרפתם לשיעור. [[slnc 600]] היום נדבר על איך לסדר את השבוע בלי לחץ. [[slnc 600]] דבר ראשון, כותבים את שלוש המשימות החשובות. [[slnc 2600]] דבר שני, קובעים לכל משימה שעה קבועה. [[slnc 600]] ובסוף היום בודקים מה הצלחנו ושמחים בזה."
+          afconvert -f m4af -d aac sample.aiff sample.m4a
+          DATA=$(xcrun simctl get_app_container "$DEVICE" com.hakelim.kol data)
+          mkdir -p "$DATA/Documents" && cp sample.m4a "$DATA/Documents/shiur.m4a"
+          shot() { sleep "$2"; xcrun simctl io "$DEVICE" screenshot "shots/$1.png"; xcrun simctl terminate "$DEVICE" com.hakelim.kol; }
+          export SIMCTL_CHILD_KOL_SAMPLE="$DATA/Documents/shiur.m4a"
+          xcrun simctl launch "$DEVICE" com.hakelim.kol; shot result 90
+          SIMCTL_CHILD_KOL_STAMPS=1 xcrun simctl launch "$DEVICE" com.hakelim.kol; shot stamps 60
+          unset SIMCTL_CHILD_KOL_SAMPLE
+          xcrun simctl launch "$DEVICE" com.hakelim.kol; shot home 10
+          SIMCTL_CHILD_KOL_TAB=speak SIMCTL_CHILD_KOL_TEXT="בוקר טוב! רציתי להזכיר שהשיעור מתחיל הערב בשמונה. אפשר להגיע כבר רבע שעה לפני, יש קפה ועוגה. מחכים לראות את כולם." xcrun simctl launch "$DEVICE" com.hakelim.kol; shot speak 10
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-shots
+          path: shots

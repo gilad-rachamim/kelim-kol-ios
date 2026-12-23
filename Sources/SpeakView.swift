@@ -3,7 +3,7 @@ import SwiftUI
 
 /// הקראה עם הקול העברי שבתוך האייפון: בלי שרת ובלי אינטרנט.
 struct SpeakView: View {
-    @State private var text = ""
+    @State private var text = ProcessInfo.processInfo.environment["KOL_TEXT"] ?? ""
     @State private var speed = Double(AVSpeechUtteranceDefaultSpeechRate)
     @State private var synthesizer = AVSpeechSynthesizer()
 
