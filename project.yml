@@ -42,3 +42,28 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hakelim.kol
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  KolTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{target: Kol}]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  KolUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: Kol}]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Kol
+schemes:
+  Kol:
+    build:
+      targets: {Kol: all, KolTests: [test], KolUITests: [test]}
+    test:
+      targets: [KolTests, KolUITests]
+    archive:
+      config: Release

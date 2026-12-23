@@ -2,6 +2,14 @@ import SwiftUI
 
 @main
 struct KolApp: App {
+    init() {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["KOL_RESET"] == "1" {
+            UserDefaults.standard.removeObject(forKey: TranscribeModel.consentKey)
+        }
+        #endif
+    }
+
     @StateObject private var model = TranscribeModel()
     @State private var tab = ProcessInfo.processInfo.environment["KOL_TAB"] == "speak" ? 1 : 0
 

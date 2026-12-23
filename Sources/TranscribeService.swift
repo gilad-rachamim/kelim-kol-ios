@@ -23,7 +23,13 @@ enum TranscribeError: LocalizedError {
 /// אותו שרת ואותה שיטה כמו בדף התמלול באתר (assets/tamlul.js): קובץ קטן נשלח כמו שהוא,
 /// קובץ גדול נחתך לחלקי WAV של 2.5 דקות.
 struct TranscribeService {
-    private let api = "https://gilad-hub.gilad4049.workers.dev/tamlul"
+    private var api: String {
+        #if DEBUG
+        // לבדיקות אוטומטיות בלבד: שרת דמה
+        if let test = ProcessInfo.processInfo.environment["KOL_API"] { return test }
+        #endif
+        return "https://gilad-hub.gilad4049.workers.dev/tamlul"
+    }
     private let rawMax = 6_800_000
     private let rate = 16_000
     private let pieceSeconds = 150
@@ -80,7 +86,7 @@ struct TranscribeService {
         throw TranscribeError.timeout
     }
 
-    private func split(_ url: URL) throws -> [(offset: Double, wav: Data)] {
+    func split(_ url: URL) throws -> [(offset: Double, wav: Data)] {
         guard let file = try? AVAudioFile(forReading: url),
               let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(rate), channels: 1, interleaved: true),
               let converter = AVAudioConverter(from: file.processingFormat, to: target)
