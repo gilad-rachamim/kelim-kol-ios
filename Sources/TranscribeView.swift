@@ -105,6 +105,7 @@ struct ConsentView: View {
                 Text("מסכימים, לתמלל").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("ButtonFill"))
             Button("לא עכשיו") { model.askConsent = false }
         }
         .controlSize(.large)
@@ -128,6 +129,7 @@ struct TranscribeView: View {
                         Label("לבחור הקלטה", systemImage: "folder").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+            .tint(Color("ButtonFill"))
                     .controlSize(.large)
                     .disabled(model.busy)
 
@@ -156,11 +158,15 @@ struct TranscribeView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.top, 24)
-                    Link("מדיניות הפרטיות", destination: privacyURL)
-                        .font(.caption)
+                    Link(destination: privacyURL) {
+                        Text("מדיניות הפרטיות").frame(minWidth: 44, minHeight: 44)
+                    }
+                    .font(.footnote)
                     if consented {
-                        Button("לבטל את האישור לתמלול בענן") { consented = false }
-                            .font(.caption)
+                        Button { consented = false } label: {
+                            Text("לבטל את האישור לתמלול בענן").frame(minHeight: 44)
+                        }
+                        .font(.footnote)
                     }
                 }
                 .padding()

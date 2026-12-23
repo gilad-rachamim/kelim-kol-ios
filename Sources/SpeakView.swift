@@ -25,14 +25,17 @@ struct SpeakView: View {
                     Text("מהירות")
                     Slider(value: $speed, in: 0.3...0.65)
                 }
-                HStack {
+                VStack(spacing: 10) {
                     Button { speak() } label: {
                         Label("להקריא", systemImage: "play.fill").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(Color("ButtonFill"))
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button("לעצור") { synthesizer.stopSpeaking(at: .immediate) }
-                        .buttonStyle(.bordered)
+                    Button { synthesizer.stopSpeaking(at: .immediate) } label: {
+                        Text("לעצור").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
                 }
                 .controlSize(.large)
             }
